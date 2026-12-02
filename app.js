@@ -715,24 +715,32 @@ $('#qnext').addEventListener('click',newQ);
 $('#qsvg').addEventListener('click',()=>qs.it&&play($('#qsvg'),[qs.it],2));
 
 /* practicar: leer */
-let lw='',lItems=[];
+let lw='',lItems=[],lNext=0,lHint=0;
 const key=s=>phon(s).map(t=>t.s+(t.m||'')+(t.rev?'r':'')).join('|');
 function newL(){
+  clearTimeout(lNext);
   let w;do{w=rnd(WORDS)}while(w===lw&&WORDS.length>1);lw=w;
   lItems=layout($('#lsvg'),lw,fitW($('#lsvg')),{words:false});play($('#lsvg'),lItems,2);
-  $('#lin').value='';setL('','');
+  $('#lin').value='';setL('','');lHint=0;$('#lhint').textContent='Pista';
 }
 function setL(t,c){const m=$('#lmsg');m.textContent=t;m.className='msg '+c}
 const sounds=w=>phon(w).map(lab).join(' · ');
 $('#f2').addEventListener('submit',e=>{
   e.preventDefault();const a=$('#lin').value;
   if(!a.trim()){setL('Escribí una respuesta primero.','bad');return}
-  if(strip(a)===strip(lw))setL('¡Exacto!','ok');
-  else if(key(a)===key(lw))setL(`Se escribe igual en Gregg. La palabra era “${lw}”.`,'ok');
+  clearTimeout(lNext);
+  // al acertar, pasa sola a la siguiente palabra a los 2 segundos
+  if(strip(a)===strip(lw)){setL('¡Exacto!','ok');lNext=setTimeout(newL,2000)}
+  else if(key(a)===key(lw)){setL(`Se escribe igual en Gregg. La palabra era “${lw}”.`,'ok');lNext=setTimeout(newL,2000)}
   else setL('Todavía no. Probá con la pista.','bad');
 });
 $('#lin').addEventListener('input',()=>{if($('#lmsg').classList.contains('bad'))setL('','')});
-$('#lhint').addEventListener('click',()=>setL('Sonidos: '+sounds(lw),''));
+// la pista muestra los sonidos de a uno: cada toque revela el siguiente
+$('#lhint').addEventListener('click',()=>{
+  const all=phon(lw).map(lab);lHint=Math.min(lHint+1,all.length);
+  setL('Sonidos: '+all.map((x,i)=>i<lHint?x:'_').join(' · '),'');
+  $('#lhint').textContent=lHint<all.length?`Pista (${lHint}/${all.length})`:'Pista';
+});
 $('#lshow').addEventListener('click',()=>setL(`Dice “${lw}”: ${sounds(lw)}`,''));
 $('#lnext').addEventListener('click',newL);
 $('#lsvg').addEventListener('click',()=>play($('#lsvg'),lItems,2));
