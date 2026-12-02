@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taquigrafía Gregg en español</title>
+<meta name="description" content="Aprendé taquigrafía Gregg en español: escribí una palabra y mirá cómo se traza, con ejercicios para reconocer signos, leer palabras y practicar el trazo.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e7efd8'/%3E%3Cpath d='M5 20 q 7 -9 12 0 l 9 -13' fill='none' stroke='%231b2444' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<a class="skip" href="#contenido">Ir al contenido</a>
+
+<header class="top">
+  <div class="cols">
+    <a class="brand" href="#escribir"><span class="brand-g">Gregg</span><span class="brand-s">en español</span></a>
+    <nav aria-label="Secciones">
+      <a href="#escribir" data-r="escribir">Escribir</a>
+      <a href="#practicar" data-r="practicar">Practicar</a>
+      <a href="#reglas" data-r="reglas">Reglas</a>
+    </nav>
+  </div>
+</header>
+
+<div class="cols shell">
+<main id="contenido">
+
+  <section class="page" id="p-escribir" aria-labelledby="h-escribir">
+    <h1 id="h-escribir">Taquigrafía Gregg en español</h1>
+    <p class="lede">Escribí una palabra o una frase y mirá cómo se traza, sonido por sonido, sin levantar el lápiz.</p>
+    <form class="bar" id="f1">
+      <input type="text" id="txt" value="Mi mamá me mima." aria-label="Palabra o frase" autocomplete="off" spellcheck="false">
+      <button type="submit">Dibujar</button>
+      <button type="button" class="ghost" id="again">Repetir</button>
+    </form>
+    <div class="bar opts-row">
+      <label class="spd">Velocidad <input type="range" id="spd" min="1" max="5" value="2"></label>
+      <label class="chk"><input type="checkbox" id="eghost"> Animar sobre el modelo</label>
+      <label class="chk"><input type="checkbox" id="ofinal" checked> Omitir la o final sin acento</label>
+    </div>
+    <div class="pad"><svg id="stage" role="img" aria-label="Trazo taquigráfico"></svg></div>
+    <p class="note">Pasá el mouse por un trazo para ver qué signo es. Tocá una palabra para volver a trazarla.</p>
+    <ul class="words" id="words" aria-label="Sonidos de cada palabra"></ul>
+    <section class="used" id="usedBox" aria-labelledby="h-used" hidden>
+      <h2 id="h-used">Reglas que se usaron</h2>
+      <p class="note">Tocá el número de una regla para verla explicada, con un ejemplo, en la sección Reglas.</p>
+      <ul id="used"></ul>
+    </section>
+  </section>
+
+  <section class="page" id="p-practicar" aria-labelledby="h-practicar" hidden>
+    <h1 id="h-practicar">Practicar</h1>
+    <div class="seg" role="group" aria-label="Ejercicio">
+      <button type="button" data-m="reco" aria-pressed="true">Reconocer</button>
+      <button type="button" data-m="leer" aria-pressed="false">Leer</button>
+      <button type="button" data-m="trazar" aria-pressed="false">Trazar</button>
+    </div>
+
+    <div class="mode" id="reco">
+      <p class="note">Mirá el trazo y elegí la letra. Tocá el dibujo para repetirlo.</p>
+      <div class="split">
+        <div class="pad"><svg id="qsvg" role="img" aria-label="Signo para reconocer"></svg></div>
+        <div>
+          <p class="score" id="qscore">0 de 0</p>
+          <div class="opts" id="opts"></div>
+          <p class="msg" id="qmsg" aria-live="polite"></p>
+          <button type="button" id="qnext">Siguiente</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mode" id="leer" hidden>
+      <p class="note">Leé el trazo y escribí la palabra. Si se escribe igual en Gregg (por ejemplo, con s o z), también vale.</p>
+      <div class="pad"><svg id="lsvg" role="img" aria-label="Palabra para leer"></svg></div>
+      <form class="bar" id="f2">
+        <input type="text" id="lin" aria-label="Tu respuesta" autocomplete="off" spellcheck="false">
+        <button type="submit">Comprobar</button>
+        <button type="button" class="ghost" id="lhint">Pista</button>
+        <button type="button" class="ghost" id="lshow">Ver respuesta</button>
+        <button type="button" class="ghost" id="lnext">Otra palabra</button>
+      </form>
+      <p class="msg" id="lmsg" aria-live="polite"></p>
+    </div>
+
+    <div class="mode" id="trazar" hidden>
+      <p class="note">Escribí encima del modelo con el mouse o el dedo. Después mirá la animación y compará.</p>
+      <form class="bar" id="f3">
+        <input type="text" id="tin" value="mamá" aria-label="Palabra para practicar" autocomplete="off" spellcheck="false">
+        <button type="submit">Cargar</button>
+        <button type="button" class="ghost" id="tanim">Ver animación</button>
+        <button type="button" class="ghost" id="tmodel">Ocultar modelo</button>
+        <button type="button" class="ghost" id="tclear">Borrar</button>
+      </form>
+      <div class="bar opts-row"><label class="chk"><input type="checkbox" id="tghost" checked> Animar sobre el modelo</label></div>
+      <div class="pad trace" id="tpad"><svg id="tsvg" class="faint" aria-hidden="true"></svg><canvas id="cv" tabindex="0" aria-label="Área para escribir"></canvas></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-reglas" aria-labelledby="h-reglas" hidden>
+    <h1 id="h-reglas">Las reglas</h1>
+    <p class="lede">Lo que la página aplica al trazar. Tocá un ejemplo para verlo trazarse; tocá una palabra para trazar solo esa.</p>
+
+    <ol class="rules">
+      <li id="r-sonido">
+        <div><h2>Se escribe lo que suena</h2>
+        <p>“Queso” es <i>keso</i> y “haga” es <i>aga</i>. La h no se escribe nunca, ni la u muda de <i>que, qui, gue, gui</i>.</p></div>
+        <svg class="ej" data-ej="quema haga" role="img" aria-label="Ejemplo: quema, haga"></svg>
+      </li>
+      <li id="r-pares">
+        <div><h2>Pares por largo</h2>
+        <p>k/g, r/l, n/m, t/d, p/b, f/v, ch/j. El signo corto es una letra y el largo, la otra; el largo mide más o menos el doble.</p></div>
+        <svg class="ej" data-ej="cama gama" role="img" aria-label="Ejemplo: cama, gama"></svg>
+      </li>
+      <li id="r-direccion">
+        <div><h2>Dirección y renglón</h2>
+        <p>k, g, r, l, n, m, t y d van de izquierda a derecha; t y d suben. p, b, f, v, ch y j bajan. Si la primera consonante baja, la palabra empieza más arriba, para que esa consonante termine sobre el renglón.</p></div>
+        <svg class="ej" data-ej="dama pava" role="img" aria-label="Ejemplo: dama, pava"></svg>
+      </li>
+      <li id="r-signo">
+        <div><h2>Un signo, varias letras</h2>
+        <p>s, z, ce y ci comparten signo; k sirve para ca, co, cu, que, qui; g para ga, go, gu, gue, gui; j para ja, ge, gi. La y y la ll también comparten signo.</p></div>
+        <svg class="ej" data-ej="casa caza" role="img" aria-label="Ejemplo: casa, caza"></svg>
+      </li>
+      <li id="r-rayita">
+        <div><h2>Rayita debajo</h2>
+        <p>La rr es una r con una rayita vertical debajo, y la ñ es una n con rayita. Con práctica, la rayita se puede omitir.</p></div>
+        <svg class="ej" data-ej="perra niña" role="img" aria-label="Ejemplo: perra, niña"></svg>
+      </li>
+      <li id="r-vocales">
+        <div><h2>Vocales</h2>
+        <p>La a es un círculo grande y la e, uno chico. La i es un círculo chico con un punto debajo, para no confundirla con la e. La o es la parte de abajo de una elipse y la u, la parte de arriba.</p></div>
+        <svg class="ej" data-ej="boca cuba" role="img" aria-label="Ejemplo: boca, cuba"></svg>
+      </li>
+      <li id="r-ganchos">
+        <div><h2>Ganchos acostados</h2>
+        <p>La o se acuesta antes de n, m, r, l, salvo después de un signo que baja. La u se acuesta después de n o m, y después de k o g cuando les sigue r o l.</p></div>
+        <svg class="ej" data-ej="mona muro" role="img" aria-label="Ejemplo: mona, muro"></svg>
+      </li>
+      <li id="r-circulos">
+        <div><h2>Dónde van los círculos</h2>
+        <p>Dentro de la curva. Entre dos curvas que no forman ángulo, dentro de la segunda. Al principio o al final de una recta, o entre dos rectas en la misma dirección, en el sentido de las agujas del reloj. Donde dos signos forman ángulo, por fuera del ángulo.</p></div>
+        <svg class="ej" data-ej="cala tren" role="img" aria-label="Ejemplo: cala, tren"></svg>
+      </li>
+      <li id="r-s">
+        <div><h2>Las dos s</h2>
+        <p>La s tiene dos formas, una espejo de la otra. Junto a una curva se usa la que gira igual que la curva; con t, d, n, m, la que forma un ángulo agudo; con ch o j, al empezar con <i>so</i> y en palabras de solo s, ll o y con círculos (<i>eso, asa</i>), la que va como una coma. Después de la u, al principio de palabra, después de un signo que baja o de k o g, se escribe sin ángulo (<i>usa, busca</i>).</p></div>
+        <svg class="ej" data-ej="risa vaso" role="img" aria-label="Ejemplo: risa, vaso"></svg>
+      </li>
+      <li id="r-y">
+        <div><h2>La y y la ll</h2>
+        <p>También tienen dos formas. Van de preferencia en sentido horario, y también en palabras de solo s, ll o y con círculos (<i>haya, sello</i>); junto a o, r o l, en sentido contrario.</p></div>
+        <svg class="ej" data-ej="haya playa" role="img" aria-label="Ejemplo: haya, playa"></svg>
+      </li>
+      <li id="r-juntas">
+        <div><h2>Vocales juntas</h2>
+        <p>ia es un punto dentro del círculo grande; ea, un círculo doble; ie, el círculo chico con una rayita vertical. ai y ae modifican el círculo grande, y ei, el chico. La u antes de otra vocal, en medio de palabra, es una rayita debajo de esa vocal. Las demás se escriben en orden.</p></div>
+        <svg class="ej" data-ej="aire piel" role="img" aria-label="Ejemplo: aire, piel"></svg>
+      </li>
+      <li id="r-reves">
+        <div><h2>El círculo al revés vale por la r</h2>
+        <p>Si a una a, e o i le sigue una r, en ciertos casos el círculo se traza al revés y la r no se escribe: antes o después de rectas, entre dos rectas en la misma dirección, o entre un signo que baja y t, d, n, m.</p></div>
+        <svg class="ej" data-ej="arma merma" role="img" aria-label="Ejemplo: arma, merma"></svg>
+      </li>
+      <li id="r-omite">
+        <div><h2>Lo que no se escribe</h2>
+        <p>La o final sin acento (se puede desactivar en Escribir). Al principio de palabra, la l de <i>al</i> seguida de consonante.</p></div>
+        <svg class="ej" data-ej="gato alto" role="img" aria-label="Ejemplo: gato, alto"></svg>
+      </li>
+      <li id="r-punt">
+        <div><h2>Puntuación y mayúsculas</h2>
+        <p>El punto es una rayita inclinada y la interrogación, una x; los demás signos, como en la escritura común. Las mayúsculas se marcan con dos rayitas oblicuas debajo.</p></div>
+        <svg class="ej" data-ej="¿Vas? Ana." role="img" aria-label="Ejemplo: ¿Vas? Ana."></svg>
+      </li>
+      <li id="r-trazo">
+        <div><h2>Cada palabra, un solo trazo</h2>
+        <p>Se levanta el lápiz solo entre palabras. Con práctica, las palabras cortas y frecuentes se enlazan en un trazo, como <i>de la</i> o <i>en el</i>.</p></div>
+        <svg class="ej" data-ej="lima gata" role="img" aria-label="Ejemplo: lima, gata"></svg>
+      </li>
+    </ol>
+
+    <aside class="box">
+      <h2>Lo que la página todavía no hace</h2>
+      <ul>
+        <li>Los signos de palabra (gramálogos) y las frases de un solo trazo.</li>
+        <li>Prefijos y sufijos: con, com, -ción, -ista, -mente.</li>
+        <li>Las terminaciones -ido, -ado de los verbos, y la a final de los adjetivos.</li>
+        <li>Las uniones suavizadas: fr, fl, ng, nc, ten, den, man, ses, dad.</li>
+        <li>El círculo al revés entre un signo horizontal y uno que baja; la s al revés en sar, ser, cer; la lazada del plural.</li>
+        <li>Las proporciones y las uniones son aproximadas, y el punto de la i se pone siempre, aunque solo hace falta cuando la i se puede confundir con la e.</li>
+      </ul>
+    </aside>
+  </section>
+</main>
+
+<aside class="alfa" aria-label="Alfabeto">
+  <button type="button" class="alfa-tog" id="alfaTog" aria-expanded="true" aria-controls="alfaBody"><b>Alfabeto</b><span>Ocultar</span></button>
+  <div class="alfa-body" id="alfaBody"><p class="note">Tocá un signo para ver cómo se traza. Dentro de cada grupo, los signos están a la misma escala.</p></div>
+</aside>
+</div>
+
+<footer class="foot">
+  <div class="cols">
+    <p>Dibujos aproximados, pensados para practicar. Las reglas siguen el manual <a href="https://archive.org/details/taq-gregg-esp-1923"><i>Taquigrafía Gregg</i> en español (1923)</a> y <a href="https://archive.org/details/taq-gregg-1952-mardones-guerrero"><i>Taquigrafía</i> de Mardones y Guerrero (1952)</a>, los dos disponibles en Internet Archive.</p>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
