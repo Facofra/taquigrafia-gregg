@@ -2,6 +2,8 @@
 
 Una página para aprender taquigrafía Gregg en español (adaptación latinoamericana). Escribís una palabra o una frase y la página la traza sonido por sonido, con un lápiz que avanza sobre el renglón.
 
+👉 **[Abrir la página: facofra.github.io/taquigrafia-gregg](https://facofra.github.io/taquigrafia-gregg/)**
+
 ## Qué tiene
 
 Cada sección tiene su propia dirección, así se puede compartir un enlace directo y el botón Atrás del navegador funciona. El papel muestra también el renglón de arriba y el de abajo, para ver dónde cae cada trazo.
@@ -13,19 +15,6 @@ Cada sección tiene su propia dirección, así se puede compartir un enlace dire
   - **Leer:** se traza una palabra y tenés que escribirla. Si tu respuesta se escribe igual en Gregg (por ejemplo, con *s* en vez de *z*), también vale.
   - **Trazar:** escribís con el mouse o el dedo encima del modelo y después lo comparás con la animación, desde cero o sobre el modelo.
 - **Reglas** (`#reglas`): las reglas que aplica la página, con ejemplos dibujados, y la lista de lo que todavía no hace.
-
-## Probarla en tu computadora
-
-No hace falta instalar nada: abrí `index.html` con el navegador. La única dependencia externa son las tipografías de Google Fonts; sin conexión, la página funciona igual pero con la letra del sistema.
-
-## Publicarla en GitHub Pages
-
-1. Creá un repositorio en GitHub y subí estos archivos a la rama `main`.
-2. En el repositorio, entrá a **Settings → Pages**.
-3. En **Build and deployment**, elegí **Deploy from a branch**, la rama `main` y la carpeta `/ (root)`. Guardá.
-4. En uno o dos minutos la página queda publicada en `https://<tu-usuario>.github.io/<nombre-del-repo>/`.
-
-El archivo `.nojekyll` le indica a GitHub Pages que publique los archivos como están, sin procesarlos con Jekyll.
 
 ## Archivos
 
