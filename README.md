@@ -33,7 +33,8 @@ El archivo tiene dos partes: el **motor**, que convierte palabras en trazos y no
 - **`phon(palabra)`** pasa la palabra a sonidos: *queso* → k‑e‑s‑o, *llave* → y‑a‑v‑e. Además agrupa las vocales combinadas y aplica las supresiones: o final, l de *al-* y r del círculo invertido.
 - **`resolve(sonidos)`** elige la forma de cada signo según sus vecinos: qué s, qué y/ll y si el gancho va acostado.
 - **`circleTurn()`** decide hacia qué lado se traza cada círculo, y **`build()`** une todo en un solo trazo.
-- **`layout()`** acomoda las palabras sobre el papel rayado, con su puntuación, y **`play()`** anima el trazo con el lápiz.
+- **Que los signos no se pisen:** `build()` mide con `clearance()` la distancia entre signos que no son vecinos. Si dos quedan encima, prueba ajustes que no cambian ninguna regla (girar un poco las curvitas s, x, y/ll; inclinar levemente una consonante; apoyar el círculo contra el signo anterior, el siguiente o entre los dos, siempre del mismo lado) y se queda con la variante más prolija, prefiriendo la forma normal.
+- **`layout()`** acomoda las palabras sobre el papel rayado, con su puntuación. Si una fila baja tanto que tocaría la siguiente, la siguiente pasa a otro renglón. **`play()`** anima el trazo con el lápiz.
 
 Para agregar o corregir un signo, se edita su entrada en `SIG`: `d` es el trazo SVG relativo, `e` es dónde termina, `dir` es la dirección con la que sale y `turn` indica hacia qué lado se curva.
 

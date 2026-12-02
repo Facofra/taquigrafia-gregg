@@ -18,8 +18,8 @@ const SIG={
   l:{d:'q 12 18 40 0',e:[40,0],dir:[28,-18],turn:'ccw'},
   n:{d:'l 16 0',e:[16,0],dir:[1,0]},
   m:{d:'l 38 0',e:[38,0],dir:[1,0]},
-  t:{d:'l 7 -13',e:[7,-13],dir:[7,-13]},
-  d:{d:'l 15 -28',e:[15,-28],dir:[15,-28]},
+  t:{d:'l 13 -9',e:[13,-9],dir:[13,-9]},       // t y d suben acostadas, a unos 35° (tabla de la página 9 del manual)
+  d:{d:'l 31 -21',e:[31,-21],dir:[31,-21]},
   y:{d:'q 0 -12 13 -15',e:[13,-15],dir:[13,-3],turn:'cw'},    // y / ll, en sentido horario [27]
   y2:{d:'q 13 -3 13 -15',e:[13,-15],dir:[0,-12],turn:'ccw'},  // y / ll, en sentido contrario [27]
   p:{d:'q -12 9 -7 20',e:[-7,20],dir:[5,11],turn:'ccw'},
@@ -200,38 +200,118 @@ function circleTurn(P,N){
   return X.turn?[X.turn,R.c3]:['cw',R.c4];                       // [3] dentro de la curva; [4] junto a una recta
 }
 
-/* Une los signos de una palabra en un solo trazo. */
+/* ---- Que los signos no se pisen ----
+   Si dos signos que no son vecinos quedan uno encima del otro, se prueban ajustes que no cambian ninguna regla:
+   - girar un poco las curvitas (s, x, y/ll), que conservan su sentido de giro: el manual pide que la s siga
+     "el movimiento" del trazo, no una orientación fija [23];
+   - apoyar el círculo contra el signo anterior, contra el siguiente o entre los dos, siempre del mismo lado.
+   Se elige la variante con más espacio libre, prefiriendo siempre la forma normal. */
+const CURV=new Set(['s','s2','x','y','y2']);
+const HOLGURA=3.2;   // distancia mínima deseada entre signos que no se tocan, en unidades del trazo
+const rotV=(v,a)=>[v[0]*Math.cos(a)-v[1]*Math.sin(a),v[0]*Math.sin(a)+v[1]*Math.cos(a)];
+function rotSig(g,deg){
+  const a=deg*Math.PI/180,n=g.d.match(/-?[\d.]+/g).map(Number),out=[];
+  for(let i=0;i<n.length;i+=2){const r=rotV([n[i],n[i+1]],a);out.push(f(r[0]),f(r[1]))}
+  return{...g,d:`${g.d.trim()[0]} ${out.join(' ')}`,e:rotV(g.e,a),dir:rotV(g.dir,a)};
+}
+/* Puntos a lo largo de un trazo (comandos M, l, q, c, a), para medir distancias. */
+function sampleD(d){
+  const tok=d.match(/[Mlqca]|-?[\d.]+/g);let i=0,p=[0,0];const pts=[],num=()=>+tok[i++];
+  while(i<tok.length){
+    const c=tok[i++];
+    if(c==='M'){p=[num(),num()];pts.push(p)}
+    else if(c==='l'){const e=[p[0]+num(),p[1]+num()];for(let t=1;t<=6;t++)pts.push([p[0]+(e[0]-p[0])*t/6,p[1]+(e[1]-p[1])*t/6]);p=e}
+    else if(c==='q'){const a=[p[0]+num(),p[1]+num()],e=[p[0]+num(),p[1]+num()];for(let t=1;t<=10;t++){const u=t/10,v=1-u;pts.push([v*v*p[0]+2*v*u*a[0]+u*u*e[0],v*v*p[1]+2*v*u*a[1]+u*u*e[1]])}p=e}
+    else if(c==='c'){const a=[p[0]+num(),p[1]+num()],b=[p[0]+num(),p[1]+num()],e=[p[0]+num(),p[1]+num()];
+      for(let t=1;t<=10;t++){const u=t/10,v=1-u;pts.push([v**3*p[0]+3*v*v*u*a[0]+3*v*u*u*b[0]+u**3*e[0],v**3*p[1]+3*v*v*u*a[1]+3*v*u*u*b[1]+u**3*e[1]])}p=e}
+    else if(c==='a'){const r=num();num();num();num();const sw=num(),e=[p[0]+num(),p[1]+num()],C=[(p[0]+e[0])/2,(p[1]+e[1])/2],a0=Math.atan2(p[1]-C[1],p[0]-C[0]);
+      for(let t=1;t<=10;t++){const an=a0+(sw?1:-1)*Math.PI*t/10;pts.push([C[0]+r*Math.cos(an),C[1]+r*Math.sin(an)])}p=e}
+  }
+  return pts;
+}
+/* Espacio libre entre los signos de una palabra (cuanto más chico, más se pisan):
+   - entre signos que no son vecinos, la menor distancia. Cuando entre dos signos solo hay círculos, los dos
+     se tocan en el punto de unión: ese contacto no cuenta;
+   - entre un círculo y el signo de al lado, solo cuenta si el signo lo cruza (lejos del punto donde se unen).
+     Se les suma un margen, porque un círculo "dentro de la curva" se apoya pegado a ella sin pisarla. */
+function clearance(segs,marks=[]){
+  const S=segs.map(s=>{const pts=sampleD(s.d);let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const[x,y]of pts){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    return{pts,a:pts[0],z:pts[pts.length-1],k:s.k,box:[x0,y0,x1,y1]}});
+  const closed=s=>Math.hypot(s.a[0]-s.z[0],s.a[1]-s.z[1])<.01;
+  const md=(P,Q)=>{let m=Infinity;for(const p of P)for(const q of Q){const dd=Math.hypot(p[0]-q[0],p[1]-q[1]);if(dd<m)m=dd}return m};
+  // si los rectángulos de dos signos están lejos, no hace falta medir punto por punto
+  const lejos=(A,B)=>Math.max(A.box[0]-B.box[2],B.box[0]-A.box[2],A.box[1]-B.box[3],B.box[1]-A.box[3])>HOLGURA;
+  let m=Infinity,worst=null;
+  const anota=(d,ka,kb)=>{if(d<m){m=d;worst=[ka,kb]}};
+  for(let i=0;i<S.length;i++)for(let j=i+2;j<S.length;j++){
+    if(lejos(S[i],S[j]))continue;
+    let P=S[i].pts,Q=S[j].pts;
+    if(S.slice(i+1,j).every(closed)){const J=S[i].z,far=p=>Math.hypot(p[0]-J[0],p[1]-J[1])>3;P=P.filter(far);Q=Q.filter(far);if(!P.length||!Q.length)continue}
+    anota(md(P,Q),S[i].k,S[j].k);
+  }
+  for(let i=0;i+1<S.length;i++){
+    if(closed(S[i])===closed(S[i+1]))continue;   // solo círculo contra signo
+    const J=S[i].z,far=p=>Math.hypot(p[0]-J[0],p[1]-J[1])>3.5;
+    const P=S[i].pts.filter(far),Q=S[i+1].pts.filter(far);
+    if(P.length&&Q.length)anota(md(P,Q)+2,S[i].k,S[i+1].k);
+  }
+  // el punto de la i no puede tocar ningún signo salvo su propio círculo
+  for(const[kind,p,,owner]of marks){
+    if(kind!=='dot'||owner===undefined)continue;
+    for(const s of S)if(s.k!==owner&&!(p[0]<s.box[0]-HOLGURA||p[0]>s.box[2]+HOLGURA||p[1]<s.box[1]-HOLGURA||p[1]>s.box[3]+HOLGURA))anota(md([p],s.pts),owner,s.k);
+  }
+  clearance.worst=worst;   // entre qué signos está el peor choque
+  return m;
+}
+
+/* Une los signos de una palabra en un solo trazo, ajustándola si algo se pisa. */
+/* Cada palabra se arma una sola vez: si vuelve a aparecer (al redibujar o en otra sección), se reusa. */
+const MEMO=new Map();
 function build(tk0){
+  const key=tk0.map(t=>[t.s,t.m||'',t.rev?1:0,t.lab].join(',')).join('|')+'#'+(tk0.notes||[]).map(n=>n.t).join(';');
+  if(!MEMO.has(key)){if(MEMO.size>800)MEMO.clear();MEMO.set(key,buildRaw(tk0))}
+  return MEMO.get(key);
+}
+function buildRaw(tk0){
   const tk=resolve(tk0);
-  let p=[0,0],dir=[1,0],d='M 0 0';const marks=[],ends=[];
-  const segs=[];   // el trazo de cada signo por separado, para señalarlo con el mouse
+  const isC=k=>tk[k]&&(SIG[tk[k].s]||HOOK[tk[k].s]);   // vecino con trazo: consonante o gancho
+  const vars=[];
   tk.forEach((t,k)=>{
-    const g=SIG[t.s]||HOOK[t.s],d0=d.length,p0=p;
-    if(g){
-      d+=' '+g.d;
-      if(g.tick)marks.push(['tick',[p[0]+g.e[0]/2,p[1]+g.e[1]/2]]);
-      if(t.m==='under')marks.push(['under',[p[0]+3.5,p[1]+10]]);
-      p=[p[0]+g.e[0],p[1]+g.e[1]];dir=norm(g.dir);
-    }else if(VOW[t.s]){
-      const v=VOW[t.s],r=v.r;
-      const P=tk[k-1]&&SIG[tk[k-1].s]||null,N=tk[k+1]&&SIG[tk[k+1].s]||null;
-      let[turn,cwhy]=circleTurn(P,N);t.cwhy=cwhy;
-      if(t.rev)turn=turn==='cw'?'ccw':'cw';
-      const tan=P?norm(P.dir):N?norm(sdir(N)):dir;
-      const n=turn==='cw'?[-tan[1],tan[0]]:[tan[1],-tan[0]];
-      const q=[2*r*n[0],2*r*n[1]],sw=turn==='cw'?1:0;
-      if(v.notch){const m=[n[0]*r*.75,n[1]*r*.75];d+=` l ${f(m[0])} ${f(m[1])} l ${f(-m[0])} ${f(-m[1])}`} // [38, 39] círculo modificado
-      d+=` a ${r} ${r} 0 0 ${sw} ${f(q[0])} ${f(q[1])} a ${r} ${r} 0 0 ${sw} ${f(-q[0])} ${f(-q[1])}`;
-      const C=[p[0]+r*n[0],p[1]+r*n[1]];
-      if(v.dot||t.m==='dotunder')marks.push(['dot',[C[0],C[1]+r+3.4]]);   // punto debajo [2, 38, 39]
-      if(t.m==='dotin')marks.push(['dot',C]);
-      if(t.m==='inner')marks.push(['ring',C]);
-      if(t.m==='under')marks.push(['under',[C[0],C[1]+r+5]]);
-      if(t.m==='vbar')marks.push(['vbar',[C[0],C[1]+r+2.5]]);
+    if(CURV.has(t.s))vars.push({k,key:'rot',opts:[0,-25,25,-50,50,-75,75,-100,100]});   // la s puede seguir el movimiento, aun hacia arriba
+    else if(HOOK[t.s])vars.push({k,key:'rot',opts:[0,-30,30,-60,60]});
+    // las demás consonantes solo se inclinan un poco, como al escribir a mano, para seguir siendo reconocibles:
+    // las rectas, muy poco (una n muy inclinada se confundiría con una t); las curvas, algo más
+    else if(STRAIGHT.has(t.s))vars.push({k,key:'rot',opts:[0,-12,12]});
+    else if(SIG[t.s])vars.push({k,key:'rot',opts:[0,-12,12,-25,25,-35,35]});
+    if(VOW[t.s]&&(isC(k-1)||isC(k+1))){
+      if(isC(k-1)&&isC(k+1))vars.push({k,key:'tan',opts:['P','B','N','O']});
+      vars.push({k,key:'off',opts:[0,-30,30,-55,55]});
+      if(VOW[t.s].dot||t.m==='dotunder')vars.push({k,key:'dot',opts:[0,-40,40,-70,70]});   // el punto, un poco a un costado (siempre debajo)
     }
-    if(d.length>d0)segs.push({d:`M ${f(p0[0])} ${f(p0[1])}${d.slice(d0)}`,t});
-    ends[k]=p[1];
   });
+  // cuánto se aparta de la forma normal: girar una consonante cuesta más que girar una curvita o un gancho
+  const soft=k=>CURV.has(tk[k].s)||!!HOOK[tk[k].s];
+  const cost=adj=>Object.entries(adj).reduce((s,[k,a])=>s+Math.abs(a.rot||0)/(soft(k)?100:40)+(a.tan==='O'?.05:a.tan&&a.tan!=='P'?.15:0)+Math.abs(a.off||0)/100+Math.abs(a.dot||0)/150,0);
+  const score=(g,adj)=>Math.min(g.clear,HOLGURA)-cost(adj)*.5;
+  let adj={},cur=geom(tk,adj);cur.clear=clearance(cur.segs,cur.marks);
+  if(cur.clear<HOLGURA&&vars.length){
+    let best=score(cur,adj);
+    const set=(base,v,o)=>({...base,[v.k]:{...(base[v.k]||{}),[v.key]:o}});
+    const probar=a=>{const g=geom(tk,a);g.clear=clearance(g.segs,g.marks);const s=score(g,a);if(s>best+1e-6){best=s;adj=a;cur=g;return true}return false};
+    // primero, de a un ajuste por vez
+    const deAUno=()=>{for(let pass=0;pass<3&&cur.clear<HOLGURA;pass++){let mejoro=false;for(const v of vars)for(const o of v.opts)if(probar(set(adj,v,o)))mejoro=true;if(!mejoro)break}};
+    deAUno();
+    // si todavía se tocan, de a dos ajustes juntos (algunos casos necesitan mover dos cosas a la vez), solo con los
+    // signos cercanos al choque, y otra vuelta de a uno
+    if(cur.clear<2.4){
+      clearance(cur.segs,cur.marks);const w=clearance.worst||[0,tk.length];
+      const lo=Math.min(...w)-2,hi=Math.max(...w)+2,cerca=vars.filter(v=>v.k>=lo&&v.k<=hi);
+      for(let i=0;i<cerca.length;i++)for(let j=i+1;j<cerca.length;j++)for(const o1 of cerca[i].opts)for(const o2 of cerca[j].opts)probar(set(set(adj,cerca[i],o1),cerca[j],o2));
+      deAUno();
+    }
+  }
+  const{d,marks,ends,segs}=cur;
   // [15] Si la primera consonante se escribe hacia abajo, su base descansa sobre el renglón
   //      (también cuando la precede una s, nota del [23]).
   let base=0;
@@ -244,7 +324,54 @@ function build(tk0){
   const notes=new Set(tk.notes);
   if(base)notes.add(R.base);
   tk.forEach(t=>{if(t.why)notes.add(t.why);if(t.cwhy)notes.add(t.cwhy)});
-  return{d,marks,base,tk,segs,notes:[...notes]};
+  return{d,marks,base,tk,segs,notes:[...notes],clear:cur.clear};
+}
+
+/* Arma el trazo con los ajustes indicados: adj[k] = {rot} para curvitas, {tan, off} para círculos. */
+function geom(tk,adj){
+  let p=[0,0],dir=[1,0],d='M 0 0';const marks=[],ends=[];
+  const segs=[];   // el trazo de cada signo por separado, para señalarlo con el mouse
+  const eff=tk.map((t,k)=>{const g=SIG[t.s]||HOOK[t.s];return g&&adj[k]&&adj[k].rot?rotSig(g,adj[k].rot):g});
+  tk.forEach((t,k)=>{
+    const g=eff[k],d0=d.length,p0=p;
+    if(g){
+      d+=' '+g.d;
+      if(g.tick)marks.push(['tick',[p[0]+g.e[0]/2,p[1]+g.e[1]/2]]);
+      if(t.m==='under')marks.push(['under',[p[0]+3.5,p[1]+10]]);
+      p=[p[0]+g.e[0],p[1]+g.e[1]];dir=norm(g.dir);
+    }else if(VOW[t.s]){
+      const v=VOW[t.s],r=v.r,a=adj[k]||{};
+      // el lado del círculo lo deciden las reglas, con las formas normales de los vecinos
+      const P0=tk[k-1]&&SIG[tk[k-1].s]||null,N0=tk[k+1]&&SIG[tk[k+1].s]||null;
+      let[turn,cwhy]=circleTurn(P0,N0);t.cwhy=cwhy;
+      if(t.rev)turn=turn==='cw'?'ccw':'cw';
+      // dónde se apoya: contra el signo anterior (P), el siguiente (N), entre los dos (B)
+      // o del lado de afuera del ángulo (O: el centro del círculo sobre la bisectriz exterior)
+      // para apoyarlo cuentan también los ganchos (el lado ya lo decidieron las reglas)
+      const hasT=j=>tk[j]&&(SIG[tk[j].s]||HOOK[tk[j].s]),P=hasT(k-1)?eff[k-1]:null,N=hasT(k+1)?eff[k+1]:null;
+      let tan=P?norm(P.dir):N?norm(sdir(N)):dir;
+      if(a.tan==='N'&&N)tan=norm(sdir(N));
+      else if(a.tan==='B'&&P&&N){const u=norm(P.dir),w=norm(sdir(N)),s=[u[0]+w[0],u[1]+w[1]];if(Math.hypot(s[0],s[1])>.3)tan=norm(s)}
+      else if(a.tan==='O'&&P&&N){
+        const u=norm(P.dir),w=norm(sdir(N)),o=[u[0]-w[0],u[1]-w[1]];
+        if(Math.hypot(o[0],o[1])>.3){const on=norm(o);tan=turn==='cw'?[on[1],-on[0]]:[-on[1],on[0]]}
+      }
+      if(a.off)tan=rotV(tan,(turn==='cw'?-1:1)*a.off*Math.PI/180);
+      const n=turn==='cw'?[-tan[1],tan[0]]:[tan[1],-tan[0]];
+      const q=[2*r*n[0],2*r*n[1]],sw=turn==='cw'?1:0;
+      if(v.notch){const m=[n[0]*r*.75,n[1]*r*.75];d+=` l ${f(m[0])} ${f(m[1])} l ${f(-m[0])} ${f(-m[1])}`} // [38, 39] círculo modificado
+      d+=` a ${r} ${r} 0 0 ${sw} ${f(q[0])} ${f(q[1])} a ${r} ${r} 0 0 ${sw} ${f(-q[0])} ${f(-q[1])}`;
+      const C=[p[0]+r*n[0],p[1]+r*n[1]];
+      if(v.dot||t.m==='dotunder'){const th=(a.dot||0)*Math.PI/180,dr=r+3.4;marks.push(['dot',[C[0]+dr*Math.sin(th),C[1]+dr*Math.cos(th)],null,k])}   // punto debajo [2, 38, 39]
+      if(t.m==='dotin')marks.push(['dot',C]);
+      if(t.m==='inner')marks.push(['ring',C]);
+      if(t.m==='under')marks.push(['under',[C[0],C[1]+r+5]]);
+      if(t.m==='vbar')marks.push(['vbar',[C[0],C[1]+r+2.5]]);
+    }
+    if(d.length>d0)segs.push({d:`M ${f(p0[0])} ${f(p0[1])}${d.slice(d0)}`,t,k});
+    ends[k]=p[1];
+  });
+  return{d,marks,ends,segs};
 }
 /* ======================= fin del motor ======================= */
 
@@ -291,7 +418,7 @@ function punct(it,str,x,y){
 function wordG(tk){
   const g=el('g'),{d,marks,base,segs,notes}=build(tk),path=el('path',{d,class:'ink'}),mk=el('g',{class:'mk'});
   marks.forEach(m=>mk.appendChild(markEl(m)));g.appendChild(path);g.appendChild(mk);
-  return{g,path,mk,base,segs,notes,phits:[]};
+  return{g,path,mk,base,segs,notes:[...notes],phits:[]};   // copia: la palabra guardada no se modifica
 }
 /* Agrega a una palabra ya armada:
    - el modelo: una copia tenue que se ve debajo mientras se anima (si el papel tiene la clase "ghosted");
@@ -324,19 +451,29 @@ function layout(svg,text,W,o={}){
     if(o.words!==false)extras(it,core);
     const bb=it.g.getBBox();
     if(x+bb.width>W-mx&&x>mx){row++;x=mx}
-    const y=top+row*L;
-    it.g.setAttribute('transform',`translate(${f(x-bb.x)},${f(y-it.base)})`);
-    x+=bb.width+gap;low=Math.max(low,y-it.base+bb.y+bb.height);
+    it._pos={x,row,bb};
+    x+=bb.width+gap;
     if(o.words!==false)it.g.insertBefore(el('rect',{x:f(bb.x-4),y:f(bb.y-4),width:f(bb.width+8),height:f(bb.height+8),class:'hitbox'}),it.g.firstChild);
     const item={...it,word:core,tk};it.g._it=item;
     items.push(item);
   }
+  // Renglón de cada fila: si las palabras de una fila bajan tanto que tocarían las de la siguiente,
+  // la siguiente pasa a otro renglón del papel (como al escribir a mano, se deja un renglón libre).
+  const up=[],dn=[];   // cuánto sube y cuánto baja cada fila respecto de su renglón
+  items.forEach(({_pos:{row,bb},base})=>{up[row]=Math.min(up[row]??0,bb.y-base);dn[row]=Math.max(dn[row]??0,bb.y+bb.height-base)});
+  const ys=[top];
+  for(let r=1;r<=row;r++){let y=ys[r-1]+L;while(y+(up[r]??0)<ys[r-1]+(dn[r-1]??0)+6)y+=L;ys.push(y)}
+  items.forEach(it=>{
+    const{x:px,row:r,bb}=it._pos,y=ys[r];
+    it.g.setAttribute('transform',`translate(${f(px-bb.x)},${f(y-it.base)})`);
+    low=Math.max(low,y-it.base+bb.y+bb.height);
+  });
   if(o.words!==false){
     // tocar una palabra la vuelve a trazar; tocar el papel fuera de las palabras llama a o.onPaper
     svg.onclick=e=>{const g=e.target.closest&&e.target.closest('.word');if(g){finish(items);play(svg,[g._it],spd())}else if(o.onPaper)o.onPaper()};
     hoverTips(svg);
   }
-  const H=Math.max(top+row*L+bot,Math.ceil(low+12));
+  const H=Math.max(ys[ys.length-1]+bot,Math.ceil(low+12));
   if(o.fit)W=Math.max(o.fit,Math.ceil(x-gap+mx));   // papel a la medida del texto, en una sola línea
   svg.setAttribute('viewBox',`0 0 ${W} ${f(H)}`);
   for(let y=top%L;y<=H;y+=L)paper.appendChild(el('line',{x1:0,x2:W,y1:f(y),y2:f(y),class:'rl'}));
@@ -378,7 +515,7 @@ function play(svg,items,spd){
       const t=Math.min(1,(now-t0)/dur);
       it.path.style.strokeDashoffset=it.L*(1-t);
       const pt=it.path.getPointAtLength(it.L*t);pen.setAttribute('cx',pt.x);pen.setAttribute('cy',pt.y);
-      if(t<1)requestAnimationFrame(tick);else{it.mk.style.opacity=1;i++;setTimeout(step,200)}
+      if(t<1)requestAnimationFrame(tick);else{it.path.style.strokeDasharray='';it.path.style.strokeDashoffset='';it.mk.style.opacity=1;i++;setTimeout(step,200)}   // al terminar, el trazo queda completo y normal
     };
     requestAnimationFrame(tick);
   };
@@ -400,7 +537,7 @@ const WORDS=['mamá','nene','mima','lima','cama','gato','pato','dedo','sopa','fo
 const lab=t=>t.lab==='y'?'y/ll':t.lab;
 const spd=()=>+$('#spd').value;
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
-const finish=items=>items.forEach(it=>{it.path.style.strokeDashoffset=0;it.mk.style.opacity=1});
+const finish=items=>items.forEach(it=>{it.path.style.strokeDasharray='';it.path.style.strokeDashoffset='';it.mk.style.opacity=1});
 /* Ancho del papel en unidades del trazo, para que la escala sea parecida en cualquier pantalla. */
 const fitW=(svg,min=240,max=560)=>Math.round(Math.min(max,Math.max(min,(svg.parentElement.clientWidth||600)/2)));
 
@@ -486,6 +623,7 @@ of.addEventListener('change',()=>{
   if(lw)lItems=layout($('#lsvg'),lw,fitW($('#lsvg')),{words:false});
   if(tDone)loadT();
   rulesDone=false;if(cur==='reglas')initRules();
+  if(alfaDone)drawCambios();
 });
 
 /* alfabeto al costado */
@@ -505,6 +643,34 @@ function initAlfa(){
     });
     fitGroup(signs);
   });
+  // al final, las reglas que cambian la forma de los signos según lo que tienen al lado
+  const h=document.createElement('h3'),p=document.createElement('p'),ul=document.createElement('ul');
+  h.textContent='Cómo cambian al unirse';
+  p.className='note';p.textContent='Algunas reglas cambian la forma de un signo según lo que tiene al lado. Tocá un ejemplo para verlo trazarse.';
+  ul.className='cambios';ul.id='cambios';
+  box.append(h,p,ul);
+  drawCambios();
+}
+/* Reglas de la sección Reglas que cambian cómo se escribe un signo: [id de la regla, resumen, ejemplo]. */
+const CAMBIOS=[
+  ['direccion','Si la palabra empieza con un signo que baja, empieza más arriba: ese signo termina sobre el renglón.','bebe uva'],
+  ['ganchos','La o se acuesta antes de n, m, r, l. La u se acuesta después de n o m.','mona muro'],
+  ['circulos','El círculo va dentro de las curvas; junto a rectas, en sentido horario; donde dos signos forman ángulo, por fuera.','cala tren'],
+  ['s','La s tiene dos formas: junto a una curva, la que gira igual; con t, d, n, m, la que forma un ángulo agudo.','risa mesa'],
+  ['y','La y/ll va en sentido horario; junto a o, r, l, en sentido contrario.','haya playa'],
+  ['juntas','ia, ea, ie, ai, ei y la u antes de otra vocal tienen marcas propias.','piano aire'],
+  ['reves','a, e, i seguidas de r: el círculo se traza al revés y la r no se escribe.','arma mar'],
+  ['omite','La o final sin acento (si está activada la opción) y la l de al + consonante no se escriben.','gato alto']
+];
+function drawCambios(){
+  const ul=$('#cambios');if(!ul)return;ul.innerHTML='';
+  CAMBIOS.forEach(([id,txt,ej])=>{
+    const li=document.createElement('li'),b=document.createElement('b'),p=document.createElement('p');
+    const svg=el('svg',{class:'ej-mini',role:'img','aria-label':'Ejemplo: '+ej});
+    b.append(ruleTitle(id),' ',ruleLink(id));p.textContent=txt;li.append(b,p,svg);ul.appendChild(li);
+    const items=layout(svg,ej,1000,{mx:18,gap:18,above:1.05,below:1.05,fit:120,onPaper:()=>play(svg,items,2)});
+    svg.style.width=Math.round(svg.viewBox.baseVal.width*1.05)+'px';   // misma escala en todos los ejemplos
+  });
 }
 /* Agranda los signos de un grupo lo más que entre en la cajita, con la misma escala para todo el grupo
    (así se sigue viendo cuál es corto y cuál largo). */
@@ -517,6 +683,7 @@ function fitGroup(signs){
     const vx=bb.x+bb.width/2-W/2,vy=bb.y-it.base+bb.height/2-H/2;
     svg.setAttribute('viewBox',`${f(vx)} ${f(vy)} ${f(W)} ${f(H)}`);
     const line=svg.querySelector('.rl');line.setAttribute('x1',f(vx));line.setAttribute('x2',f(vx+W));
+    svg.style.setProperty('--sw',f(2.3*W/bw));   // mismo grosor en pantalla en todos los grupos, sea cual sea la escala
   });
 }
 function setAlfa(open){
