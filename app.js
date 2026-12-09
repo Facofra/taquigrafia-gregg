@@ -173,8 +173,10 @@ function resolve(tk){
     }
     if(['ch','j'].includes(P)||['ch','j'].includes(N))return set('cw',R.s25); // [25]
     const curve=x=>x&&SIG[x]&&SIG[x].turn&&!['s','s2','x'].includes(x);
-    if(curve(P))return set(SIG[P].turn,R.s23);                         // [23] igual dirección que la curva
-    if(curve(N))return set(SIG[N].turn,R.s23);
+    // [23] igual dirección que la curva, "para que el movimiento sea uniforme": además se orienta para seguir
+    // el trazo de esa curva sin quiebre (en el manual, saber, sépalo y risa forman un solo arco)
+    if(curve(P)){t.align={side:'P',to:P};return set(SIG[P].turn,R.s23)}
+    if(curve(N)){t.align={side:'N',to:N};return set(SIG[N].turn,R.s23)}
     const ST=['t','d','n','ñ','m'];
     if(ST.includes(P)||ST.includes(N)){                                // [24] con t, d, n, m: ángulo agudo
       const sharp=c=>{const F=SIG[c];return(ST.includes(P)?ang(SIG[P].dir,sdir(F)):0)+(ST.includes(N)?ang(F.dir,sdir(SIG[N])):0)};
@@ -265,6 +267,16 @@ function clearance(segs,marks=[]){
   return m;
 }
 
+/* Giro que necesita una s para continuar sin quiebre la curva vecina con la que gira [23]:
+   si la curva viene antes, la s arranca en la dirección en que termina la curva; si viene después,
+   la s termina en la dirección en que arranca la curva. */
+const deg=v=>Math.atan2(v[1],v[0])*180/Math.PI,n180=a=>((a+540)%360)-180;
+function alignRot(t){
+  if(!t.align)return 0;
+  const g=SIG[t.s],c=SIG[t.align.to];if(!g||!c)return 0;
+  return t.align.side==='P'?n180(deg(c.dir)-deg(sdir(g))):n180(deg(sdir(c))-deg(g.dir));
+}
+
 /* Une los signos de una palabra en un solo trazo, ajustándola si algo se pisa. */
 /* Cada palabra se arma una sola vez: si vuelve a aparecer (al redibujar o en otra sección), se reusa. */
 const MEMO=new Map();
@@ -331,7 +343,7 @@ function buildRaw(tk0){
 function geom(tk,adj){
   let p=[0,0],dir=[1,0],d='M 0 0';const marks=[],ends=[];
   const segs=[];   // el trazo de cada signo por separado, para señalarlo con el mouse
-  const eff=tk.map((t,k)=>{const g=SIG[t.s]||HOOK[t.s];return g&&adj[k]&&adj[k].rot?rotSig(g,adj[k].rot):g});
+  const eff=tk.map((t,k)=>{const g=SIG[t.s]||HOOK[t.s];if(!g)return g;const rot=alignRot(t)+(adj[k]&&adj[k].rot||0);return rot?rotSig(g,rot):g});
   tk.forEach((t,k)=>{
     const g=eff[k],d0=d.length,p0=p;
     if(g){
